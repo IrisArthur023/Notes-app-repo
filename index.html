@@ -1,18 +1,49 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Collaborative Word Processor</title>
-    <meta name="description" content="Real-time collaborative word processor with Python backend, Markdown formatting, cloud sync, offline editing, RBAC, and automated version history." />
-    <meta property="og:title" content="Collaborative Word Processor" />
-    <meta property="og:description" content="Real-time collaborative word processor with Python backend, Markdown formatting, cloud sync, offline editing, RBAC, and automated version history." />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f9fc">
+  <meta name="description" content="A calm, simple place to write and keep your notes.">
+  <title>Your notes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Tinos:wght@400;700&family=Material+Symbols+Outlined" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar" aria-label="Note tools">
+    <label class="search-box" for="search-notes"><span class="material-symbols-outlined" aria-hidden="true">search</span><input id="search-notes" type="search" placeholder="Search notes" autocomplete="off"><button class="icon-button clear-search" id="clear-search" type="button" aria-label="Clear search" hidden><span class="material-symbols-outlined" aria-hidden="true">close</span></button></label>
+    <div class="toolbar-divider" aria-hidden="true"></div>
+    <label class="font-control" for="font-family">Font<select id="font-family" aria-label="Note font"><option value="serif">Times New Roman</option><option value="sans">Roboto</option></select></label>
+    <div class="size-control" aria-label="Text size"><button class="icon-button" id="size-down" type="button" aria-label="Decrease text size"><span class="material-symbols-outlined" aria-hidden="true">remove</span></button><output id="size-value" aria-live="polite">18 px</output><button class="icon-button" id="size-up" type="button" aria-label="Increase text size"><span class="material-symbols-outlined" aria-hidden="true">add</span></button></div>
+    <div class="toolbar-divider" aria-hidden="true"></div>
+    <div class="format-controls" aria-label="Text formatting"><button class="icon-button format-button" id="bold-button" type="button" aria-label="Bold note text" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">format_bold</span></button><button class="icon-button format-button" id="italic-button" type="button" aria-label="Italic note text" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">format_italic</span></button><button class="icon-button format-button" id="underline-button" type="button" aria-label="Underline note text" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">format_underlined</span></button></div>
+    <span class="toolbar-spacer"></span>
+    <button class="icon-button delete-button" id="delete-note" type="button" aria-label="Delete current note" title="Delete note"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>
+  </header>
 
+  <div class="workspace">
+    <aside class="sidebar" id="sidebar" aria-label="Your notes">
+      <div class="sidebar-top"><button class="icon-button" id="hide-sidebar" type="button" aria-label="Hide notes sidebar"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span></button></div>
+      <div class="sidebar-heading"><h1>Your notes</h1><button class="icon-button add-button" id="new-note" type="button" aria-label="Create new note" title="New note"><span class="material-symbols-outlined" aria-hidden="true">add</span></button></div>
+      <p class="list-empty" id="list-empty">No notes yet. Create one to get started.</p>
+      <nav class="note-list" id="note-list" aria-label="Notes"></nav>
+    </aside>
+    <button class="show-sidebar" id="show-sidebar" type="button" hidden><span class="material-symbols-outlined" aria-hidden="true">menu</span>Show notes</button>
+    <main class="main-area">
+      <section class="page" id="page" aria-label="Note editor">
+        <div class="no-note-state" id="no-note-state"><span class="material-symbols-outlined" aria-hidden="true">edit_note</span><h2>No note open</h2><p>Create a note or choose one from your list.</p><button class="primary-button" id="empty-new-note" type="button">Create a note</button></div>
+        <div class="editor" id="editor" hidden>
+          <input class="note-title" id="note-title" type="text" maxlength="180" placeholder="Untitled" aria-label="Note title">
+          <textarea class="note-body" id="note-body" placeholder="Start writing…" aria-label="Note text" spellcheck="true"></textarea>
+          <div class="template-chips" id="template-chips" aria-label="Start with a template"><button type="button" data-template="meeting">Meeting notes</button><button type="button" data-template="todo">To-do list</button><button type="button" data-template="journal">Journal entry</button></div>
+          <footer class="note-meta"><time id="note-date"></time><span class="meta-dot" aria-hidden="true">·</span><span id="word-count">0 words</span></footer>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toast-message"></span><button id="undo-delete" type="button" hidden>Undo</button></div>
+</body>
+</html>
