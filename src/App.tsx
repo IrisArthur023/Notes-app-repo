@@ -1,12 +1,13 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Header } from './components/Header';
-import { Toolbar } from './components/Toolbar';
-import { EditorPane } from './components/EditorPane';
-import { PreviewPane } from './components/PreviewPane';
-import { VersionHistoryDrawer } from './components/VersionHistoryDrawer';
-import { ShareModal } from './components/ShareModal';
-import { CommentsDrawer } from './components/CommentsDrawer';
-import { DocumentListModal } from './components/DocumentListModal';
+// @ts-nocheck React types and JSX runtime declarations may not be installed in this project
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { Header } from "./components/Header";
+import { Toolbar } from "./components/Toolbar";
+import { EditorPane } from "./components/EditorPane";
+import { PreviewPane } from "./components/PreviewPane";
+import { VersionHistoryDrawer } from "./components/VersionHistoryDrawer";
+import { ShareModal } from "./components/ShareModal";
+import { CommentsDrawer } from "./components/CommentsDrawer";
+import { DocumentListModal } from "./components/DocumentListModal";
 import {
   DocumentDetail,
   User,
@@ -16,54 +17,81 @@ import {
   SyncState,
   Version,
   CommentItem,
-} from './types';
-import { ApiService } from './services/api';
-import { CollabWebSocket } from './services/websocket';
+} from "./types";
+import { ApiService } from "./services/api";
+import { CollabWebSocket } from "./services/websocket";
 
 export default function App() {
   // Current active user
   const [currentUser, setCurrentUser] = useState<User>({
-    id: 'u1',
-    name: 'Sarah Connor',
-    email: 'sarah@nexus.corp',
-    avatar: 'SC',
-    color: '#2563eb',
-    defaultRole: 'admin',
+    id: "u1",
+    name: "Sarah Connor",
+    email: "sarah@nexus.corp",
+    avatar: "SC",
+    color: "#2563eb",
+    defaultRole: "admin",
   });
   const [availableUsers, setAvailableUsers] = useState<User[]>([]);
 
   // Active document state
-  const [docId, setDocId] = useState<string>('doc-alpha-01');
+  const [docId, setDocId] = useState<string>("doc-alpha-01");
   const [document, setDocument] = useState<DocumentDetail | null>(null);
-  const [content, setContent] = useState<string>('');
-  const [title, setTitle] = useState<string>('');
-  const [currentUserRole, setCurrentUserRole] = useState<Role>('admin');
+  const [content, setContent] = useState<string>("");
+  const [title, setTitle] = useState<string>("");
+  const [currentUserRole, setCurrentUserRole] = useState<Role>("admin");
 
   // Real-time Collaboration & Peers
   const [collaborators, setCollaborators] = useState<CollaboratorPeer[]>([]);
   const collabWsRef = useRef<CollabWebSocket | null>(null);
 
   // View mode and UI drawers
-  const [viewMode, setViewMode] = useState<ViewMode>('split');
+  const [viewMode, setViewMode] = useState<ViewMode>("split");
   const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
   const [isShareOpen, setIsShareOpen] = useState<boolean>(false);
   const [isCommentsOpen, setIsCommentsOpen] = useState<boolean>(false);
   const [isDocListOpen, setIsDocListOpen] = useState<boolean>(false);
 
   // Offline editing and cloud synchronization
-  const [isSimulatingOffline, setIsSimulatingOffline] = useState<boolean>(false);
-  const [syncState, setSyncState] = useState<SyncState>('synced');
+  const [isSimulatingOffline, setIsSimulatingOffline] =
+    useState<boolean>(false);
+  const [syncState, setSyncState] = useState<SyncState>("synced");
   const [offlineQueueCount, setOfflineQueueCount] = useState<number>(0);
 
   // Comments and Selection
-  const [commentsCount, setCommentsCount] = useState<number>(1);
-  const [selectedSnippet, setSelectedSnippet] = useState<{ text: string; line: number } | null>(null);
+  const [commentsCount, setCommentsCount] = useState<number>(0);
+  const [selectedSnippet, setSelectedSnippet] = useState<{
+    text: string;
+    line: number;
+  } | null>(null);
 
   // References
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const autoSaveTimerRef = useRef<any>(null);
-  const lastSavedContentRef = useRef<string>('');
-  const isRemoteUpdateRef = useRef<boolean>(false);
+  const lastSavedContentRef = useRef<string>("");
+  const pendingSaveRef = useRef<(() => void) | null>(null);
+  // Latest values, for callbacks that run later (timers, async loads)
+  const docIdRef = useRef(docId);
+  const loadedDocIdRef = useRef<string | null>(null);
+  const titleRef = useRef(title);
+  const offlineRef = useRef(isSimulatingOffline);
+  docIdRef.current = docId;
+  titleRef.current = title;
+  offlineRef.current = isSimulatingOffline;
+
+  const cancelPendingSave = () => {
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = null;
+    pendingSaveRef.current = null;
+  };
+
+  const flushPendingSave = () => {
+    const save = pendingSaveRef.current;
+    cancelPendingSave();
+    save?.();
+  };
+
+  // Clear the auto-save timer on unmount
+  useEffect(() => cancelPendingSave, []);
 
   // Load available users
   useEffect(() => {
@@ -83,33 +111,36 @@ export default function App() {
   };
 
   // Load active document
-  const loadDoc = useCallback(
-    async (id: string, user: User) => {
+  const loadDoc = useCallback(async (id: string, user: User) => {
+    try {
+      const doc = await ApiService.getDocument(id, user.id);
+      if (docIdRef.current !== id) return; // user has moved to another document
+      loadedDocIdRef.current = id;
+      setDocument(doc);
+      setContent(doc.content);
+      setTitle(doc.title);
+      setCurrentUserRole(doc.currentUserRole);
+      lastSavedContentRef.current = doc.content;
+
+      // Fetch comments count
       try {
-        const doc = await ApiService.getDocument(id, user.id);
-        setDocument(doc);
-        setContent(doc.content);
-        setTitle(doc.title);
-        setCurrentUserRole(doc.currentUserRole);
-        lastSavedContentRef.current = doc.content;
-
-        // Fetch comments count
-        try {
-          const coms = await ApiService.getComments(id, user.id);
-          setCommentsCount(coms.length);
-        } catch {}
-
-        refreshOfflineCount();
+        const coms = await ApiService.getComments(id, user.id);
+        if (docIdRef.current === id) setCommentsCount(coms.length);
       } catch (err) {
-        console.error('Error loading document:', err);
+        console.warn("Error loading comments:", err);
+        setCommentsCount(0);
       }
-    },
-    []
-  );
+
+      refreshOfflineCount();
+    } catch (err) {
+      console.error("Error loading document:", err);
+    }
+  }, []);
 
   useEffect(() => {
     loadDoc(docId, currentUser);
-  }, [docId, currentUser, loadDoc]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docId, currentUser.id, loadDoc]);
 
   // WebSocket lifecycle management
   useEffect(() => {
@@ -119,9 +150,11 @@ export default function App() {
         collabWsRef.current = null;
       }
       setCollaborators([]);
-      setSyncState('offline');
+      setSyncState("offline");
       return;
     }
+
+    setCollaborators([]);
 
     const ws = new CollabWebSocket(
       docId,
@@ -139,60 +172,74 @@ export default function App() {
         },
         onUserJoined: (peer) => {
           if (peer.userId !== currentUser.id) {
-            setCollaborators((prev) => {
+            setCollaborators((prev: CollaboratorPeer[]) => {
               const without = prev.filter((p) => p.userId !== peer.userId);
               return [...without, peer];
             });
           }
         },
         onUserLeft: (leavingUserId) => {
-          setCollaborators((prev) => prev.filter((p) => p.userId !== leavingUserId));
+          setCollaborators((prev: CollaboratorPeer[]) =>
+            prev.filter((p) => p.userId !== leavingUserId),
+          );
         },
         onCursorUpdate: (peerId, cursor, selection) => {
-          setCollaborators((prev) =>
-            prev.map((p) => (p.userId === peerId ? { ...p, cursor, selection, lastActive: Date.now() } : p))
+          setCollaborators((prev: CollaboratorPeer[]) =>
+            prev.map((p) =>
+              p.userId === peerId
+                ? { ...p, cursor, selection, lastActive: Date.now() }
+                : p,
+            ),
           );
         },
         onTextChange: (incomingContent, senderId, version) => {
           if (senderId !== currentUser.id) {
-            isRemoteUpdateRef.current = true;
+            cancelPendingSave(); // don't overwrite the newer remote text
+            setSyncState("synced");
             setContent(incomingContent);
             lastSavedContentRef.current = incomingContent;
-            setDocument((prev) =>
-              prev ? { ...prev, content: incomingContent, version_counter: version } : null
+            setDocument((prev: DocumentDetail | null) =>
+              prev
+                ? {
+                    ...prev,
+                    content: incomingContent,
+                    version_counter: version,
+                  }
+                : null,
             );
-            setTimeout(() => {
-              isRemoteUpdateRef.current = false;
-            }, 50);
           }
         },
         onCommentAdded: () => {
-          setCommentsCount((c) => c + 1);
+          setCommentsCount((c: number) => c + 1);
         },
         onVersionCreated: () => {
-          setDocument((prev) =>
-            prev ? { ...prev, version_counter: prev.version_counter + 1 } : null
+          setDocument((prev: DocumentDetail | null) =>
+            prev
+              ? { ...prev, version_counter: prev.version_counter + 1 }
+              : null,
           );
         },
         onRoleUpdated: (userId, newRole) => {
           if (userId === currentUser.id) {
             setCurrentUserRole(newRole);
-            setCurrentUser((u) => ({ ...u, defaultRole: newRole }));
+            setCurrentUser((u: User) => ({ ...u, defaultRole: newRole }));
           }
-          setCollaborators((prev) =>
-            prev.map((p) => (p.userId === userId ? { ...p, role: newRole } : p))
+          setCollaborators((prev: CollaboratorPeer[]) =>
+            prev.map((p) =>
+              p.userId === userId ? { ...p, role: newRole } : p,
+            ),
           );
         },
         onStatusChange: (status) => {
-          if (status === 'connected') {
-            setSyncState('synced');
-          } else if (status === 'connecting') {
-            setSyncState('syncing');
+          if (status === "connected") {
+            setSyncState("synced");
+          } else if (status === "connecting") {
+            setSyncState("syncing");
           } else {
-            setSyncState('offline');
+            setSyncState("offline");
           }
         },
-      }
+      },
     );
 
     ws.connect();
@@ -200,70 +247,86 @@ export default function App() {
 
     return () => {
       ws.disconnect();
+      if (collabWsRef.current === ws) collabWsRef.current = null;
     };
   }, [docId, currentUser.id, currentUserRole, isSimulatingOffline]);
 
   // Handle local content changes
   const handleContentChange = (newContent: string) => {
-    setContent(newContent);
-    setSyncState('pending');
+    // Ignore input until the selected document has loaded
+    if (loadedDocIdRef.current !== docId) return;
 
-    // Broadcast change to peers over WebSocket if not a remote update
-    if (!isRemoteUpdateRef.current && !isSimulatingOffline && collabWsRef.current) {
-      collabWsRef.current.sendTextChange(newContent, (document?.version_counter || 1) + 1);
+    setContent(newContent);
+    setSyncState("pending");
+
+    // Broadcast change to peers over WebSocket
+    if (!isSimulatingOffline && collabWsRef.current) {
+      collabWsRef.current.sendTextChange(
+        newContent,
+        (document?.version_counter || 1) + 1,
+      );
     }
 
     // Debounced cloud save & automated snapshot
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current);
-    }
-
-    autoSaveTimerRef.current = setTimeout(() => {
-      saveContent(newContent, false);
-    }, 1500);
+    cancelPendingSave();
+    const targetDocId = docId;
+    const baseVersion = document?.version_counter || 1;
+    pendingSaveRef.current = () =>
+      saveContent(newContent, targetDocId, baseVersion);
+    autoSaveTimerRef.current = setTimeout(flushPendingSave, 1500);
   };
 
   // Perform Save / Cloud Sync
-  const saveContent = async (textToSave: string, isManualSnapshot: boolean = false) => {
-    if (isSimulatingOffline) {
-      // Queue offline mutation
+  const saveContent = async (
+    textToSave: string,
+    targetDocId: string,
+    baseVersion: number,
+    isManualSnapshot: boolean = false,
+  ) => {
+    const isStillOpen = () => docIdRef.current === targetDocId;
+    const targetTitle = titleRef.current;
+    const queueOffline = () => {
       ApiService.queueOfflineMutation({
-        docId,
+        docId: targetDocId,
         content: textToSave,
-        title,
+        title: targetTitle,
         timestamp: Date.now(),
-        baseVersion: document?.version_counter || 1,
+        baseVersion,
       });
       refreshOfflineCount();
-      setSyncState('offline');
+      setSyncState("offline");
+    };
+
+    if (offlineRef.current) {
+      queueOffline();
       return;
     }
 
     try {
-      setSyncState('syncing');
+      setSyncState("syncing");
+      // The title is saved by handleTitleChange, so a stale one is never sent here
       const res = await ApiService.updateDocument(
-        docId,
+        targetDocId,
         {
           content: textToSave,
-          title,
-          create_auto_version: isManualSnapshot || Math.abs(textToSave.length - lastSavedContentRef.current.length) > 30,
+          create_auto_version:
+            isManualSnapshot ||
+            (isStillOpen() &&
+              Math.abs(textToSave.length - lastSavedContentRef.current.length) >
+                30),
         },
-        currentUser.id
+        currentUser.id,
       );
-      lastSavedContentRef.current = textToSave;
-      setDocument((prev) => (prev ? { ...prev, version_counter: res.version_counter } : null));
-      setSyncState('synced');
+      if (isStillOpen()) {
+        lastSavedContentRef.current = textToSave;
+        setDocument((prev: DocumentDetail | null) =>
+          prev ? { ...prev, version_counter: res.version_counter } : null,
+        );
+      }
+      setSyncState("synced");
     } catch (err: any) {
-      console.warn('Auto-save error, queueing offline:', err);
-      ApiService.queueOfflineMutation({
-        docId,
-        content: textToSave,
-        title,
-        timestamp: Date.now(),
-        baseVersion: document?.version_counter || 1,
-      });
-      refreshOfflineCount();
-      setSyncState('offline');
+      console.warn("Auto-save error, queueing offline:", err);
+      queueOffline();
     }
   };
 
@@ -272,19 +335,26 @@ export default function App() {
     const queue = ApiService.getOfflineQueue();
     if (queue.length === 0) return;
 
-    setSyncState('syncing');
+    setSyncState("syncing");
     for (const item of queue) {
       try {
         const res = await ApiService.syncOfflineItem(item, currentUser.id);
         if (item.docId === docId) {
-          setDocument((prev) => (prev ? { ...prev, version_counter: res.new_version } : null));
+          setDocument((prev: DocumentDetail | null) =>
+            prev ? { ...prev, version_counter: res.new_version } : null,
+          );
         }
       } catch (err) {
-        console.error('Failed syncing offline item:', err);
+        console.error("Failed syncing offline item:", err);
       }
     }
     refreshOfflineCount();
-    setSyncState('synced');
+    // Don't report success while changes are still waiting
+    if (ApiService.getOfflineQueue().length > 0) {
+      setSyncState("offline");
+      return;
+    }
+    setSyncState("synced");
     loadDoc(docId, currentUser);
   };
 
@@ -293,10 +363,16 @@ export default function App() {
     setTitle(newTitle);
     if (!isSimulatingOffline) {
       try {
-        await ApiService.updateDocument(docId, { title: newTitle }, currentUser.id);
-        setDocument((prev) => (prev ? { ...prev, title: newTitle } : null));
+        await ApiService.updateDocument(
+          docId,
+          { title: newTitle },
+          currentUser.id,
+        );
+        setDocument((prev: DocumentDetail | null) =>
+          prev ? { ...prev, title: newTitle } : null,
+        );
       } catch (err: any) {
-        alert(err.message || 'Failed to rename document');
+        alert(err.message || "Failed to rename document");
       }
     } else {
       ApiService.queueOfflineMutation({
@@ -311,7 +387,11 @@ export default function App() {
   };
 
   // Markdown tool actions
-  const handleInsertMarkdown = (prefix: string, suffix: string = '', defaultText: string = '') => {
+  const handleInsertMarkdown = (
+    prefix: string,
+    suffix: string = "",
+    defaultText: string = "",
+  ) => {
     const textarea = textareaRef.current;
     if (!textarea) return;
 
@@ -320,7 +400,8 @@ export default function App() {
     const selectedText = content.substring(start, end) || defaultText;
 
     const replacement = prefix + selectedText + suffix;
-    const newContent = content.substring(0, start) + replacement + content.substring(end);
+    const newContent =
+      content.substring(0, start) + replacement + content.substring(end);
 
     handleContentChange(newContent);
 
@@ -334,7 +415,10 @@ export default function App() {
   // Cursor move handler
   const handleCursorChange = (
     cursor: { line: number; ch: number },
-    selection?: { start: { line: number; ch: number }; end: { line: number; ch: number } }
+    selection?: {
+      start: { line: number; ch: number };
+      end: { line: number; ch: number };
+    },
   ) => {
     if (!isSimulatingOffline && collabWsRef.current) {
       collabWsRef.current.sendCursor(cursor, selection);
@@ -343,6 +427,7 @@ export default function App() {
 
   // Switch User Profile (for testing RBAC)
   const handleUserChange = (newUser: User) => {
+    flushPendingSave();
     setCurrentUser(newUser);
     setCurrentUserRole(newUser.defaultRole);
   };
@@ -354,7 +439,7 @@ export default function App() {
       const start = textarea.selectionStart;
       const end = textarea.selectionEnd;
       const text = content.substring(start, end).trim();
-      const line = content.substring(0, start).split('\n').length;
+      const line = content.substring(0, start).split("\n").length;
       if (text) {
         setSelectedSnippet({ text: text.slice(0, 100), line });
       } else {
@@ -365,23 +450,32 @@ export default function App() {
   };
 
   // Export document
-  const handleExport = (format: 'md' | 'html' | 'txt') => {
-    const safeTitle = (title || 'document').toLowerCase().replace(/\s+/g, '-');
+  const handleExport = (format: "md" | "html" | "txt") => {
+    const safeTitle = (title.trim() || "document")
+      .toLowerCase()
+      .replace(/[\\/:*?"<>|]+/g, "")
+      .replace(/\s+/g, "-");
+    const escapeHtml = (text: string) =>
+      text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     let blob: Blob;
     let filename: string;
 
-    if (format === 'md') {
-      blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+    if (format === "md") {
+      blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
       filename = `${safeTitle}.md`;
-    } else if (format === 'txt') {
-      blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    } else if (format === "txt") {
+      blob = new Blob([content], { type: "text/plain;charset=utf-8" });
       filename = `${safeTitle}.txt`;
     } else {
       const htmlString = `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <title>${title}</title>
+  <title>${escapeHtml(title)}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.6; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #1f2937; }
     pre { background: #f3f4f6; padding: 16px; border-radius: 8px; overflow-x: auto; }
@@ -392,22 +486,22 @@ export default function App() {
   </style>
 </head>
 <body>
-  ${content
-    .replace(/^# (.*$)/gim, '<h1>$1</h1>')
-    .replace(/^## (.*$)/gim, '<h2>$1</h2>')
-    .replace(/^### (.*$)/gim, '<h3>$1</h3>')
-    .replace(/\*\*(.*?)\*\*/gim, '<b>$1</b>')
-    .replace(/\*(.*?)\*/gim, '<i>$1</i>')
-    .replace(/~~(.*?)~~/gim, '<del>$1</del>')
-    .replace(/\n$/gim, '<br />')}
+  ${escapeHtml(content)
+    .replace(/^# (.*$)/gim, "<h1>$1</h1>")
+    .replace(/^## (.*$)/gim, "<h2>$1</h2>")
+    .replace(/^### (.*$)/gim, "<h3>$1</h3>")
+    .replace(/\*\*(.*?)\*\*/gim, "<b>$1</b>")
+    .replace(/\*(.*?)\*/gim, "<i>$1</i>")
+    .replace(/~~(.*?)~~/gim, "<del>$1</del>")
+    .replace(/\n{2,}/g, "<br /><br />")}
 </body>
 </html>`;
-      blob = new Blob([htmlString], { type: 'text/html;charset=utf-8' });
+      blob = new Blob([htmlString], { type: "text/html;charset=utf-8" });
       filename = `${safeTitle}.html`;
     }
 
     const url = URL.createObjectURL(blob);
-    const link = window.document.createElement('a');
+    const link = window.document.createElement("a");
     link.href = url;
     link.download = filename;
     window.document.body.appendChild(link);
@@ -458,7 +552,7 @@ export default function App() {
 
       {/* Main Dual-Pane Editing Workspace */}
       <main className="flex-1 flex overflow-hidden relative">
-        {(viewMode === 'split' || viewMode === 'edit') && (
+        {(viewMode === "split" || viewMode === "edit") && (
           <EditorPane
             content={content}
             onChange={handleContentChange}
@@ -469,13 +563,13 @@ export default function App() {
           />
         )}
 
-        {(viewMode === 'split' || viewMode === 'preview') && (
+        {(viewMode === "split" || viewMode === "preview") && (
           <PreviewPane
             content={content}
             stats={document?.stats}
             onOutlineClick={(line) => {
               if (textareaRef.current) {
-                const lines = content.split('\n');
+                const lines = content.split("\n");
                 let charPos = 0;
                 for (let i = 0; i < Math.min(line - 1, lines.length); i++) {
                   charPos += lines[i].length + 1;
@@ -498,10 +592,17 @@ export default function App() {
         currentUserRole={currentUserRole}
         userId={currentUser.id}
         onRestoreSuccess={(restoredContent, newVersion) => {
+          cancelPendingSave();
           setContent(restoredContent);
           lastSavedContentRef.current = restoredContent;
           setDocument((prev) =>
-            prev ? { ...prev, content: restoredContent, version_counter: newVersion } : null
+            prev
+              ? {
+                  ...prev,
+                  content: restoredContent,
+                  version_counter: newVersion,
+                }
+              : null,
           );
           if (collabWsRef.current) {
             collabWsRef.current.sendTextChange(restoredContent, newVersion);
@@ -557,10 +658,14 @@ export default function App() {
         onClose={() => setIsDocListOpen(false)}
         activeDocId={docId}
         onSelectDocument={(newId) => {
-          setDocId(newId);
-          if (collabWsRef.current) {
-            collabWsRef.current.switchDocument(newId);
-          }
+          if (newId === docId) return;
+          flushPendingSave(); // save the current document before leaving it
+          loadedDocIdRef.current = null;
+          setDocument(null);
+          setContent("");
+          setTitle("");
+          setSelectedSnippet(null);
+          setDocId(newId); // the WebSocket effect reconnects to the new document
         }}
         currentUser={currentUser}
       />

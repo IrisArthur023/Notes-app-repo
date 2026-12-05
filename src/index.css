@@ -1,1 +1,114 @@
+@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Tinos:ital,wght@0,400;0,700;1,400&display=swap");
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Roboto", Arial, sans-serif;
+  --font-serif: "Times New Roman", "Tinos", Times, serif;
+
+  /* Dark theme: "white" is the page colour and the neutral scales are reversed */
+  --color-white: #1d1a17;
+
+  --color-zinc-50: #26231f;
+  --color-zinc-100: #2c2924;
+  --color-zinc-200: #3b3732;
+  --color-zinc-300: #4d4841;
+  --color-zinc-400: #948c82;
+  --color-zinc-500: #a8a197;
+  --color-zinc-600: #bcb5ab;
+  --color-zinc-700: #d0cac1;
+  --color-zinc-800: #e2ddd5;
+  --color-zinc-900: #efebe4;
+  --color-zinc-950: #f8f5f0;
+
+  --color-gray-50: #26231f;
+  --color-gray-100: #2c2924;
+  --color-gray-200: #3b3732;
+  --color-gray-300: #4d4841;
+  --color-gray-400: #948c82;
+  --color-gray-500: #a8a197;
+  --color-gray-600: #bcb5ab;
+  --color-gray-700: #d0cac1;
+  --color-gray-800: #e2ddd5;
+  --color-gray-900: #efebe4;
+  --color-gray-950: #f8f5f0;
+
+  --color-slate-50: #26231f;
+  --color-slate-100: #2c2924;
+  --color-slate-200: #3b3732;
+  --color-slate-300: #4d4841;
+  --color-slate-400: #948c82;
+  --color-slate-500: #a8a197;
+  --color-slate-600: #bcb5ab;
+  --color-slate-700: #d0cac1;
+  --color-slate-800: #e2ddd5;
+  --color-slate-900: #efebe4;
+  --color-slate-950: #f8f5f0;
+
+  /* Sage accent in place of blue and indigo */
+  --color-blue-50: #232c25;
+  --color-blue-100: #29372d;
+  --color-blue-200: #34483a;
+  --color-blue-300: #466150;
+  --color-blue-400: #5f8570;
+  --color-blue-500: #76a588;
+  --color-blue-600: #85b597;
+  --color-blue-700: #9cc6ac;
+  --color-blue-800: #b8d8c4;
+  --color-blue-900: #d4e9dc;
+  --color-blue-950: #eaf5ee;
+
+  --color-indigo-50: #232c25;
+  --color-indigo-100: #29372d;
+  --color-indigo-200: #34483a;
+  --color-indigo-300: #466150;
+  --color-indigo-400: #5f8570;
+  --color-indigo-500: #76a588;
+  --color-indigo-600: #85b597;
+  --color-indigo-700: #9cc6ac;
+  --color-indigo-800: #b8d8c4;
+  --color-indigo-900: #d4e9dc;
+  --color-indigo-950: #eaf5ee;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--color-white);
+    color: var(--color-zinc-800);
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+  }
+
+  textarea {
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    line-height: 1.6;
+  }
+
+  ::placeholder {
+    color: var(--color-zinc-400);
+  }
+
+  ::selection {
+    background-color: var(--color-blue-300);
+    color: var(--color-zinc-950);
+  }
+
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-blue-600);
+    outline-offset: 2px;
+  }
+}
